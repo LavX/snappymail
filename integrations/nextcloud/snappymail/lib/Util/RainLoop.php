@@ -15,7 +15,7 @@ class RainLoop
 	 */
 	public static function import() : array
 	{
-		$dir = \rtrim(\trim(\OC::$server->getSystemConfig()->getValue('datadirectory', '')), '\\/');
+		$dir = \rtrim(\trim(\OCP\Server::get(\OCP\IConfig::class)->getSystemValueString('datadirectory', '')), '\\/');
 		$dir_snappy = $dir . '/appdata_snappymail/';
 		$dir_rainloop = $dir . '/rainloop-storage';
 		$result = [];

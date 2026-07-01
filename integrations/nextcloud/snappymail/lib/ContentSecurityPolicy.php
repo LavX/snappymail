@@ -3,14 +3,11 @@
 namespace OCA\SnappyMail;
 
 use OCP\Server;
-use OCP\Security\IContentSecurityPolicyNonceManager;
 
 class ContentSecurityPolicy extends \OCP\AppFramework\Http\ContentSecurityPolicy {
 
 	/** @var bool Whether inline JS snippets are allowed */
 	protected $inlineScriptAllowed = false;
-	/** @var bool Whether eval in JS scripts is allowed */
-	protected $evalScriptAllowed = true;
 	/** @var bool Whether strict-dynamic should be set */
 //	protected $strictDynamicAllowed = true; // NC24+
 	/** @var bool Whether inline CSS is allowed */
@@ -35,12 +32,15 @@ class ContentSecurityPolicy extends \OCP\AppFramework\Http\ContentSecurityPolicy
 		$this->allowedFrameDomains = \array_unique(\array_merge($this->allowedFrameDomains, $CSP->get('frame-src')));
 
 		$this->reportTo = \array_unique(\array_merge($this->reportTo, $CSP->report_to));
+
+		// NC34: knockout.js template bindings use new Function()/eval; allow unsafe-eval for script-src
+		$this->addAllowedScriptDomain("'unsafe-eval'");
 	}
 
 	public function getSnappyMailNonce() {
 		static $sNonce;
 		if (!$sNonce) {
-			$cspManager = Server::get(IContentSecurityPolicyNonceManager::class);
+			$cspManager = Server::get(\OC\Security\CSP\ContentSecurityPolicyNonceManager::class);
 			$sNonce = $cspManager->getNonce() ?: \SnappyMail\UUID::generate();
 			if (\method_exists($cspManager, 'browserSupportsCspV3') && !$cspManager->browserSupportsCspV3()) {
 				$this->addAllowedScriptDomain("'nonce-{$sNonce}'");

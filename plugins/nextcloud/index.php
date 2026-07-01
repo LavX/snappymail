@@ -67,7 +67,7 @@ class NextcloudPlugin extends \RainLoop\Plugins\AbstractPlugin
 
 	public static function IsLoggedIn()
 	{
-		return static::IsIntegrated() && \OC::$server->getUserSession()->isLoggedIn();
+		return static::IsIntegrated() && \OCP\Server::get(\OCP\IUserSession::class)->isLoggedIn();
 	}
 
 	public function loginCredentials(string &$sEmail, string &$sLogin, ?string &$sPassword = null) : void
@@ -77,7 +77,7 @@ class NextcloudPlugin extends \RainLoop\Plugins\AbstractPlugin
 
 	public function loginCredentials2(string &$sEmail, ?string &$sPassword = null) : void
 	{
-		$ocUser = \OC::$server->getUserSession()->getUser();
+		$ocUser = \OCP\Server::get(\OCP\IUserSession::class)->getUser();
 		$sEmail = $ocUser->getEMailAddress() ?: $ocUser->getPrimaryEMailAddress() ?: $sEmail;
 	}
 
@@ -87,7 +87,7 @@ class NextcloudPlugin extends \RainLoop\Plugins\AbstractPlugin
 			&& \OCA\SnappyMail\Util\SnappyMailHelper::isOIDCLogin()
 			&& \str_starts_with($oSettings->passphrase, 'oidc_login|')
 		) {
-			$oSettings->passphrase = (string) \OC::$server->getSession()->get('oidc_access_token');
+			$oSettings->passphrase = (string) \OCP\Server::get(\OCP\ISession::class)->get('oidc_access_token');
 			\array_unshift($oSettings->SASLMechanisms, 'OAUTHBEARER');
 		}
 	}
@@ -112,14 +112,14 @@ class NextcloudPlugin extends \RainLoop\Plugins\AbstractPlugin
 				return $this->jsonResponse(__FUNCTION__, $aResult);
 			}
 
-			$user = \OC::$server->getUserSession()->getUser();
+			$user = \OCP\Server::get(\OCP\IUserSession::class)->getUser();
 			if (!$user) {
 				$aResult['error'] = 'no-user';
 				return $this->jsonResponse(__FUNCTION__, $aResult);
 			}
 
 			/** @var \OCP\Files\IRootFolder $root */
-			$root = \OC::$server->get(\OCP\Files\IRootFolder::class);
+			$root = \OCP\Server::get(\OCP\Files\IRootFolder::class);
 			$userFolder = $root->getUserFolder($user->getUID());
 
 			// SnappyMail sends "/Documents/app.svg" style paths; userFolder expects relative.
@@ -190,7 +190,7 @@ class NextcloudPlugin extends \RainLoop\Plugins\AbstractPlugin
 			$sSaveFolder = \trim($sSaveFolder, '/');
 
 			// Use Nextcloud Files API (per-user)
-			$userFolder = \OC::$server->getUserFolder();
+			$userFolder = \OCP\Server::get(\OCP\Files\IRootFolder::class)->getUserFolder(\OCP\Server::get(\OCP\IUserSession::class)->getUser()->getUID());
 
 			// Create folder path (supports nested folders)
 			$folderNode = $this->ensureFolderPath($userFolder, $sSaveFolder);
@@ -249,7 +249,7 @@ class NextcloudPlugin extends \RainLoop\Plugins\AbstractPlugin
 			$sSaveFolder = $sSaveFolder ?: 'Attachments';
 			$sSaveFolder = \trim($sSaveFolder, '/');
 
-			$userFolder = \OC::$server->getUserFolder();
+			$userFolder = \OCP\Server::get(\OCP\Files\IRootFolder::class)->getUserFolder(\OCP\Server::get(\OCP\IUserSession::class)->getUser()->getUID());
 			$folderNode = $this->ensureFolderPath($userFolder, $sSaveFolder);
 
 			$data->result = true;
@@ -304,13 +304,13 @@ class NextcloudPlugin extends \RainLoop\Plugins\AbstractPlugin
 			return;
 		}
 
-		$ocUser = \OC::$server->getUserSession()->getUser();
+		$ocUser = \OCP\Server::get(\OCP\IUserSession::class)->getUser();
 		if (!$ocUser) {
 			return;
 		}
 
 		$sUID = $ocUser->getUID();
-		$oUrlGen = \OC::$server->getURLGenerator();
+		$oUrlGen = \OCP\Server::get(\OCP\IURLGenerator::class);
 		$sWebDAV = $oUrlGen->getAbsoluteURL($oUrlGen->linkTo('', 'remote.php') . '/dav');
 
 		$aResult['Nextcloud'] = [
@@ -320,7 +320,7 @@ class NextcloudPlugin extends \RainLoop\Plugins\AbstractPlugin
 		];
 
 		if (empty($aResult['Auth'])) {
-			$config = \OC::$server->getConfig();
+			$config = \OCP\Server::get(\OCP\IConfig::class);
 			$sEmail = '';
 
 			if ($config->getAppValue('snappymail', 'snappymail-autologin', false)) {
@@ -355,7 +355,7 @@ class NextcloudPlugin extends \RainLoop\Plugins\AbstractPlugin
 			}
 
 			// FIX: do not array-access the session; use ->get()
-			$pass = (string) \OC::$server->getSession()->get('snappymail-passphrase');
+			$pass = (string) \OCP\Server::get(\OCP\ISession::class)->get('snappymail-passphrase');
 			if ($pass) {
 				$pass = \SnappyMail\Crypt::DecryptUrlSafe($pass, $sUID);
 				if ($pass) {
@@ -383,8 +383,8 @@ class NextcloudPlugin extends \RainLoop\Plugins\AbstractPlugin
 	{
 		if (!\RainLoop\Api::Config()->Get('webmail', 'allow_languages_on_settings', true)) {
 			$aResultLang = \SnappyMail\L10n::getLanguages($bAdmin);
-			$userId = \OC::$server->getUserSession()->getUser()->getUID();
-			$userLang = \OC::$server->getConfig()->getUserValue($userId, 'core', 'lang', 'en');
+			$userId = \OCP\Server::get(\OCP\IUserSession::class)->getUser()->getUID();
+			$userLang = \OCP\Server::get(\OCP\IConfig::class)->getUserValue($userId, 'core', 'lang', 'en');
 			$userLang = \strtr($userLang, '_', '-');
 			$sLanguage = $this->determineLocale($userLang, $aResultLang);
 			if (!$sLanguage) {
